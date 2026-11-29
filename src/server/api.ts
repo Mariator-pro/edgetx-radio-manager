@@ -83,6 +83,7 @@ export interface StateView {
   appUpdate?: AppUpdateView;
   localRepos?: string; // folder with the local checkouts of the own projects
   pickFolder?: boolean; // the folder can be chosen in the system's dialog (desktop app)
+  bootloader?: boolean; // the drive of a UF2 bootloader is connected (a radio waiting to be flashed or just flashed)
 }
 
 export interface ProgressEvent {
@@ -255,6 +256,7 @@ interface PackageVersionView {
 
 export interface PackageView {
   name: string;
+  repo: string; // owner/name on GitHub
   kind: SourceKind;
   versions: PackageVersionView[];
 }

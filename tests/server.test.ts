@@ -63,6 +63,23 @@ describe('server', () => {
     expect(r).toMatchObject({ board: 'tx16smk3', name: 'RadioMaster TX16S MK3', firmware: '2.12.3', belowMin: false, updates: ['edgetx-sdcard'] });
     expect(r.sources.find((x) => x.name === 'edgetx-sdcard')).toMatchObject({ on: true, fixed: true, available: 'v2.12.3' });
     expect(state.appUpdate).toBeUndefined();
+    expect(state.bootloader).toBeUndefined();
+  });
+
+  it('says when the drive of a UF2 bootloader is connected', async () => {
+    const q = paths(await tempDir());
+    const drive = await tempDir();
+    await writeTree(drive, { 'INFO_UF2.TXT': 'UF2 Bootloader v2.12.5\nBoard-ID: tx16smk3\n' });
+    const before = process.env.RADIO_MANAGER_VOLUMES;
+    process.env.RADIO_MANAGER_VOLUMES = drive;
+    const srv = await startServer({ paths: q, port: 0, licensesFile: join(q.root, 'none.txt'), pollMs: 60_000 });
+    try {
+      const state = (await (await fetch(`${srv.url}/api/state`, { headers: { [TOKEN_HEADER]: srv.token } })).json()) as StateView;
+      expect(state).toMatchObject({ radios: [], bootloader: true });
+    } finally {
+      srv.close();
+      process.env.RADIO_MANAGER_VOLUMES = before;
+    }
   });
 
   it('sends the open source licenses from the build, or says they are missing', async () => {

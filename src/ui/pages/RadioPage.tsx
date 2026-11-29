@@ -529,7 +529,7 @@ export function RadioPage(props: {
                         <td colSpan={4} className="px-3 py-1.5">
                           <Button variant="ghost" size="sm" aria-expanded={showOff} onPress={() => setShowOff(!showOff)}>
                             <ArrowIcon size={14} className={`transition-transform motion-reduce:transition-none ${showOff ? '-rotate-90' : 'rotate-90'}`} />
-                            {t.turnedOff(off.length)}
+                            {t.inactive(off.length)}
                           </Button>
                         </td>
                       </tr>

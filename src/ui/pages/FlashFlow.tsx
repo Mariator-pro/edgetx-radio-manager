@@ -12,7 +12,22 @@ type Phase = 'loading' | 'ready' | 'running' | 'done' | 'error';
 const WAIT_MS = 5 * 60_000;
 const minSec = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')}`;
 
-export function FlashFlow({ board, name, progress, onBack, onPhase }: { board: string; name: string; progress?: ProgressEvent; onBack: () => void; onPhase: (p: Phase) => void }) {
+// bootloader: the drive of a UF2 bootloader is connected; after flashing the page stays until it is unplugged.
+export function FlashFlow({
+  board,
+  name,
+  progress,
+  bootloader,
+  onBack,
+  onPhase,
+}: {
+  board: string;
+  name: string;
+  progress?: ProgressEvent;
+  bootloader: boolean;
+  onBack: () => void;
+  onPhase: (p: Phase) => void;
+}) {
   const { t } = usePrefs();
   const [fw, setFw] = useState<FirmwareView>();
   const [tag, setTag] = useState<string>();
@@ -365,12 +380,25 @@ export function FlashFlow({ board, name, progress, onBack, onPhase }: { board: s
             <Alert.Indicator />
             <Alert.Content>
               <Alert.Title>{t.flashed}</Alert.Title>
-              <Alert.Description>{result.version ? t.flashedText(result.file, result.version) : t.flashedFileText(result.file)}</Alert.Description>
+              <Alert.Description>
+                {result.method === 'uf2'
+                  ? t.flashedUf2Text(result.file, result.version)
+                  : result.version
+                    ? t.flashedText(result.file, result.version)
+                    : t.flashedFileText(result.file)}
+              </Alert.Description>
             </Alert.Content>
           </Alert>
-          <div>
-            <Button onPress={onBack}>{t.done}</Button>
-          </div>
+          {result.method === 'uf2' && bootloader ? (
+            <div className="flex items-center gap-3 text-sm">
+              <Spinner size="sm" />
+              <span aria-live="polite">{t.waitingUnplug}</span>
+            </div>
+          ) : (
+            <div>
+              <Button onPress={onBack}>{t.done}</Button>
+            </div>
+          )}
         </>
       )}
     </div>

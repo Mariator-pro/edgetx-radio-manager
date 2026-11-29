@@ -92,7 +92,7 @@ Files that you changed on the SD card, or that did not come from a package, show
 
 ### 4. Flash firmware
 
-"Flash firmware" on the firmware card opens the flash page. Pick the EdgeTX version (the newest downloaded one is preselected), click "Start flashing" and follow the steps to put the radio into its bootloader. The app waits up to five minutes for the radio, shows the time left with "Cancel" next to it, and ticks off the steps once the radio shows up. Afterwards, run an SD card update so the card matches the new firmware.
+"Flash firmware" on the firmware card opens the flash page. Pick the EdgeTX version (the newest downloaded one is preselected), click "Start flashing" and follow the steps to put the radio into its bootloader. The app waits up to five minutes for the radio, shows the time left with "Cancel" next to it, and ticks off the steps once the radio shows up. On radios that flash over the bootloader drive, the progress counts up in percent, and when it is done the flash page stays open until you unplug the USB cable; the radio restarts then. Afterwards, run an SD card update so the card matches the new firmware.
 
 The list also shows the older EdgeTX versions from 2.12 on that have a file for your radio, also those not downloaded yet. To find them the app reads only the end of each firmware zip on GitHub, a few KB, and remembers the result. A version that is not downloaded yet is downloaded when you click "Start flashing", and then stays like any other download. "Check for updates" itself only downloads the newest firmware.
 
@@ -105,7 +105,7 @@ Two more options:
 
 ### 5. Add your own Lua scripts and widgets
 
-On the "Sources" page, paste a project's GitHub address or enter `owner/name` and click "Check". The app looks for the folder with `SCRIPTS/` or `WIDGETS/` in its newest release and asks you to confirm how many files it found. Added sources can be removed again; EdgeTX firmware, SD content and sounds are built in.
+On the "Sources" page, paste a project's GitHub address or enter `owner/name` and click "Check". The app looks for the folder with `SCRIPTS/` or `WIDGETS/` in its newest release and asks you to confirm how many files it found. Added sources can be removed again; EdgeTX firmware, SD content and sounds are built in. Below each source's name, its repo links to GitHub, and its newest version to that version's release notes.
 
 ![The sources page with the built-in EdgeTX sources and several Lua projects](docs/screenshots/sources.png)
 
@@ -117,7 +117,7 @@ The "Backups" page shows the backups of one radio at a time. Choose it under "Ra
 
 ![The backups page with the backups of a RadioMaster TX15, chosen at the top](docs/screenshots/backups.png)
 
-The "Packages" page lists every downloaded version. Nothing there is deleted automatically, and versions installed on a radio cannot be deleted.
+The "Packages" page lists every downloaded version, each linked to its release notes on GitHub. Nothing there is deleted automatically, and versions installed on a radio cannot be deleted.
 
 ### 7. Copy, restore and compare models
 

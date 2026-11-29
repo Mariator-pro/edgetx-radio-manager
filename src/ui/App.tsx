@@ -79,10 +79,27 @@ export function App() {
   const [backupsOf, setBackupsOf] = useState<string>(); // opened from the radios page for this radio
   const known = useRef<Set<string>>(new Set());
 
+  // flashed over UF2, the radio is still in its bootloader, which shows the old SD card: its page leads back to the flash page
+  const unplugPending = phases.flash === 'done' && !!state?.bootloader;
+  // once unplugged, the radio starts the new firmware: the flash page closes on its own
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (unplugPending) {
+      wasPending.current = true;
+      return;
+    }
+    if (!wasPending.current) return;
+    wasPending.current = false;
+    setKept((k) => (k === 'flash' ? undefined : k));
+    if (page === 'flash') go(radio ? 'radio' : 'sources');
+    // only the end of the wait counts; go and radio are read as they are then
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unplugPending]);
+
   const go = (next: Page) => {
     if (next === page) return;
     setBackupsOf(undefined);
-    if (isFlow(page) && (state?.busy === FLOWS[page].op || WAITING.has(phases[page] ?? ''))) setKept(page);
+    if (isFlow(page) && (state?.busy === FLOWS[page].op || WAITING.has(phases[page] ?? '') || (page === 'flash' && unplugPending))) setKept(page);
     else if (next === kept) setKept(undefined);
     setPage(next);
   };
@@ -107,7 +124,8 @@ export function App() {
     known.current = new Set(volumes);
     if (added) {
       setVolume(added);
-      go('radio');
+      // a radio in its UF2 bootloader shows its SD card too; the flash page stays until it is unplugged
+      if (page !== 'flash' || !state.bootloader) go('radio');
     } else if (volume && !volumes.includes(volume)) {
       setVolume(volumes[0]);
       // a running update stays and shows its error
@@ -127,7 +145,7 @@ export function App() {
   const flow = (f: Flow) => {
     if (!state) return undefined;
     if (f === 'flash' && flashing)
-      return <FlashFlow board={flashing.board} name={flashing.name} progress={progress} onBack={() => go(radio ? 'radio' : 'sources')} onPhase={onPhase.flash} />;
+      return <FlashFlow board={flashing.board} name={flashing.name} progress={progress} bootloader={!!state.bootloader} onBack={() => go(radio ? 'radio' : 'sources')} onPhase={onPhase.flash} />;
     if (f === 'restore' && restoring)
       return (
         <RestoreFlow
@@ -183,7 +201,7 @@ export function App() {
         onNavigate={(p, v) => {
           // the page a flow in the background started from leads back to it
           const back = kept && FLOWS[kept].home === p && (kept !== 'update' || v === updating?.volume);
-          go(back ? kept : p);
+          go(p === 'radio' && unplugPending ? 'flash' : back ? kept : p);
           if (v) setVolume(v);
         }}
         onDownload={() => run(async () => notify(downloadNotice(await post<DownloadResultView[]>('/api/download'), t)))}

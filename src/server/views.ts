@@ -220,6 +220,7 @@ export async function packageViews(p: Paths, s: Settings): Promise<PackageView[]
   return Promise.all(
     s.sources.map(async (src) => ({
       name: src.name,
+      repo: src.repo,
       kind: src.kind,
       versions: await Promise.all(
         (await localVersions(p, src.name)).map(async (v) => ({

@@ -1,4 +1,4 @@
-import { Button, Card, Chip, Input, Label, TextField } from '@heroui/react';
+import { Button, Card, Chip, Input, Label, Link, TextField } from '@heroui/react';
 import { useState } from 'react';
 import { type Ask, Confirm } from '../components/Confirm.tsx';
 import type { SourceCheckView, StateView } from '../../server/api.ts';
@@ -171,9 +171,10 @@ export function SourcesPage({ state, run, volume }: { state: StateView; run: Run
                 <tr key={s.name} className="border-t border-separator">
                   <td className="px-5 py-3">
                     <div className="font-medium">{s.name}</div>
-                    <a className="text-xs" href={`https://github.com/${s.repo}`} target="_blank" rel="noreferrer">
+                    <Link className="text-xs" href={`https://github.com/${s.repo}`} target="_blank" rel="noreferrer">
                       {s.repo}
-                    </a>
+                      <Link.Icon />
+                    </Link>
                   </td>
                   <td className="px-2 py-3">
                     <Chip size="sm" variant="soft">
@@ -183,7 +184,11 @@ export function SourcesPage({ state, run, volume }: { state: StateView; run: Run
                   <td className="px-2 py-3 text-xs">
                     {s.newest ? (
                       <>
-                        <span className="font-mono">{s.newest.tag}</span> · <span className="tabular-nums">{date(s.newest.published, t.locale)}</span>
+                        <Link className="font-mono text-xs" href={`https://github.com/${s.repo}/releases/tag/${encodeURIComponent(s.newest.tag)}`} target="_blank" rel="noreferrer">
+                          {s.newest.tag}
+                          <Link.Icon />
+                        </Link>{' '}
+                        · <span className="tabular-nums">{date(s.newest.published, t.locale)}</span>
                       </>
                     ) : (
                       t.none

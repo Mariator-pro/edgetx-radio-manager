@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppError } from './errors.ts';
@@ -147,10 +147,25 @@ export async function findUf2Drive(volumes: string[]): Promise<Uf2Drive | undefi
   return undefined;
 }
 
-// Writes the firmware as firmware.uf2; the bootloader flashes it and restarts the radio.
-export async function flashUf2(drive: Uf2Drive, board: string, data: Buffer): Promise<void> {
+const UF2_CHUNK = 64 * 1024;
+
+// Writes the firmware as firmware.uf2; the bootloader flashes each block as it arrives and starts it once unplugged.
+// Chunks are synced one by one so the percentage follows the radio instead of the write cache.
+export async function flashUf2(drive: Uf2Drive, board: string, data: Buffer, onPercent: (pct: number) => void = () => {}): Promise<void> {
   if (drive.board && drive.board !== board) throw new AppError('wrongRadio', { connected: drive.board, board });
-  await writeFile(join(drive.volume, 'firmware.uf2'), data);
+  const fh = await open(join(drive.volume, 'firmware.uf2'), 'w');
+  try {
+    let shown = -1;
+    for (let at = 0; at < data.length; at += UF2_CHUNK) {
+      const chunk = data.subarray(at, at + UF2_CHUNK);
+      await fh.write(chunk, 0, chunk.length, at);
+      await fh.sync();
+      const pct = Math.floor(((at + chunk.length) / data.length) * 100);
+      if (pct !== shown) onPercent((shown = pct));
+    }
+  } finally {
+    await fh.close();
+  }
 }
 
 interface DfuDevice {
@@ -270,8 +285,9 @@ export async function flashFile(board: string, fw: { name: string; data: Buffer 
   const method = methodOf(fw.name.toLowerCase());
   if (method === 'uf2') {
     const drive = await find(async () => findUf2Drive(await o.volumes()), 'Waiting for the bootloader drive …');
-    say({ step: 'writing', text: `Writing ${fw.name} to ${drive.volume} …`, file: fw.name });
-    await flashUf2(drive, board, fw.data);
+    const text = `Writing ${fw.name} to ${drive.volume} …`;
+    say({ step: 'writing', text, file: fw.name, pct: 0 });
+    await flashUf2(drive, board, fw.data, (pct) => say({ step: 'writing', text, file: fw.name, pct }));
   } else {
     const dfuUtil = o.dfuUtil ?? 'dfu-util';
     if (!(await dfuUtilAvailable(dfuUtil))) throw new AppError('dfuUtilMissing');

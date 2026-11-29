@@ -36,6 +36,7 @@ import {
   firmwareCatalog,
   flashFile,
   flashFirmware,
+  findUf2Drive,
   knownMethod,
   type CatalogEntry,
   type FirmwareFileCheck,
@@ -265,6 +266,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
   if (findLocalRepos(s, s.localRepos)) await saveSettings(p, s);
 
   let cards: RadioCard[] = [];
+  let bootloader = false;
   const boards = new Map<string, string>(); // volume -> type chosen for a card without radio.yml
   const clients = new Set<ServerResponse>();
   let busy: string | undefined;
@@ -309,6 +311,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       ...(appUpdate ? { appUpdate } : {}),
       ...(s.localRepos ? { localRepos: s.localRepos } : {}),
       ...(o.pickFolder ? { pickFolder: true } : {}),
+      ...(bootloader ? { bootloader: true } : {}),
     };
   };
   const pushState = async () => send('state', await state());
@@ -379,10 +382,13 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
 
   let lastKey = '';
   const poll = oneAtATime(async (force) => {
-    const now = await findCards(await listVolumes());
-    const key = JSON.stringify(now.map((c) => [c.volume, c.board, c.firmware, c.language, c.sdcardVersion, c.installed?.updated, c.cardId, c.cardName]));
+    const volumes = await listVolumes();
+    const now = await findCards(volumes);
+    const uf2 = (await findUf2Drive(volumes)) !== undefined;
+    const key = JSON.stringify([uf2, now.map((c) => [c.volume, c.board, c.firmware, c.language, c.sdcardVersion, c.installed?.updated, c.cardId, c.cardName])]);
     if (key === lastKey && !force) return;
     lastKey = key;
+    bootloader = uf2;
     // when each radio was last connected: noted as it comes and as it goes
     const ident = (c: RadioCard) => `${c.volume}|${c.cardId ?? ''}`;
     const at = new Date();

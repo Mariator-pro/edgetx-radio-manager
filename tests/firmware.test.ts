@@ -94,6 +94,11 @@ describe('firmware', () => {
     await expect(flashUf2(found, 'tx15', Buffer.from('x'))).rejects.toThrow(/is a tx16smk3/);
     await flashUf2(found, 'tx16smk3', Buffer.from('new'));
     expect(await readFile(join(drive, 'firmware.uf2'), 'utf8')).toBe('new');
+    const big = Buffer.alloc(200 * 1024, 7);
+    const seen: number[] = [];
+    await flashUf2(found, 'tx16smk3', big, (pct) => seen.push(pct));
+    expect(seen).toEqual([32, 64, 96, 100]);
+    expect((await readFile(join(drive, 'firmware.uf2'))).equals(big)).toBe(true);
   });
 
   it('finds the STM32 boot ROM in the dfu-util list', () => {
@@ -113,11 +118,11 @@ describe('firmware', () => {
     let polls = 0;
     const r = await flashFirmware(p, 'tx16smk3', 'v2.12.5', {
       volumes: async () => (++polls > 1 ? [drive] : []),
-      onProgress: (pr) => steps.push(pr.step),
+      onProgress: (pr) => steps.push(pr.pct === undefined ? pr.step : `${pr.step} ${pr.pct}`),
     });
     expect(r).toEqual({ method: 'uf2', file: 'tx16smk3-0ebe2e9.uf2' });
     expect(await readFile(join(drive, 'firmware.uf2'), 'utf8')).toBe('UF2-MK3');
-    expect(steps).toEqual(['waiting', 'writing']);
+    expect(steps).toEqual(['waiting', 'writing 0', 'writing 100']);
   });
 
   it('does not say it waits when the bootloader drive is already there', async () => {
@@ -126,7 +131,8 @@ describe('firmware', () => {
     await writeTree(drive, { 'INFO_UF2.TXT': UF2_INFO });
     const steps: string[] = [];
     await flashFirmware(p, 'tx16smk3', 'v2.12.5', { volumes: async () => [drive], onProgress: (pr) => steps.push(pr.step) });
-    expect(steps).toEqual(['writing']);
+    expect(steps[0]).toBe('writing');
+    expect(steps).not.toContain('waiting');
   });
 
   // the stand-in for dfu-util is a shell script
