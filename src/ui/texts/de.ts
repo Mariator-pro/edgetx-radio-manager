@@ -362,6 +362,7 @@ export const de: Texts = {
   selectModel: (n) => `${n} auswählen`,
   selectedCount: (n) => `${n} ausgewählt`,
   copyTo: (r) => `Auf ${r} kopieren`,
+  copyToRadio: 'Auf Sender kopieren',
   deleteFromCard: 'Von der SD-Karte löschen',
   exportModels: 'Exportieren',
   importedFile: (f) => `Importiert: ${f}`,

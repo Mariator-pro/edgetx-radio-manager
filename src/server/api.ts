@@ -65,6 +65,7 @@ export interface AppUpdateView {
   version: string; // without "v"
   url: string; // its release page
   installable: boolean; // the app installs it itself (Windows, Linux); macOS only links to the download
+  percent?: number; // while it is downloaded
   restarting?: boolean; // downloaded, the app is about to restart into it
 }
 

@@ -59,7 +59,7 @@ export function Sidebar(props: {
     ? appUpdate.restarting
       ? t.appRestarting
       : updatingApp
-        ? t.appDownloading(progress?.op === 'appUpdate' ? (progress.done ?? 0) : 0)
+        ? t.appDownloading(appUpdate.percent ?? 0)
         : t.appUpdateAvailable(appUpdate.version)
     : '';
   const checkText = downloading ? progressText : state?.lastCheck ? `${t.lastChecked} ${dateTime(state.lastCheck, t.locale)}` : t.notChecked;

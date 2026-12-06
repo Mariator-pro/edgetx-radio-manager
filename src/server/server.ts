@@ -122,7 +122,7 @@ const AUTO_CHECK_TICK_MS = 5 * 60_000; // how often it looks whether the hour is
 export interface AppUpdates {
   view: () => AppUpdateView | undefined;
   onChange: (fn: () => void) => void;
-  install: (onProgress: (pct: number) => void) => Promise<void>;
+  install: () => Promise<void>;
 }
 
 class HttpError<C extends ErrorCode> extends AppError<C> {
@@ -896,7 +896,7 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       const u = o.appUpdates;
       if (!u?.view()?.installable) throw new HttpError(400, 'invalidRequest', { what: 'app update' });
       return op('appUpdate', () =>
-        u.install((pct) => progress({ op: 'appUpdate', step: 'download', text: `App update ${pct} %`, done: pct, total: 100 })).catch((e: unknown) => {
+        u.install().catch((e: unknown) => {
           console.error(e);
           throw new AppError('appUpdateFailed');
         }),

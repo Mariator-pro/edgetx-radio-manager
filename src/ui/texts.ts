@@ -356,6 +356,7 @@ const en = {
   selectModel: (n: string) => `Select ${n}`,
   selectedCount: (n: number) => `${n} selected`,
   copyTo: (r: string) => `Copy to ${r}`,
+  copyToRadio: 'Copy to radio',
   deleteFromCard: 'Delete from SD card',
   exportModels: 'Export',
   importedFile: (f: string) => `Imported: ${f}`,

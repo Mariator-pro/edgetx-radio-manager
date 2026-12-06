@@ -26,7 +26,7 @@ function limitPermissions(): void {
 async function start(): Promise<void> {
   limitPermissions();
   // only the installed app updates itself, not a start from the source folder
-  const updates = app.isPackaged ? appUpdates() : undefined;
+  const updates = app.isPackaged ? appUpdates('https://github.com/Mariator-pro/edgetx-radio-manager/releases') : undefined;
   // any free port: language and theme are kept by the server, not by the page's address
   const server = await startServer({
     paths: paths(),

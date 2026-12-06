@@ -388,9 +388,11 @@ describe('app update', () => {
       appUpdates: {
         view: () => view,
         onChange: (fn) => (changed = fn),
-        install: async (onProgress) => {
+        install: async () => {
           if (fail) throw new Error('net::ERR_INTERNET_DISCONNECTED');
-          onProgress(50);
+          view.percent = 50;
+          changed();
+          view.percent = undefined;
           view.restarting = true;
           changed();
         },

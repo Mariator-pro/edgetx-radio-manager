@@ -403,7 +403,7 @@ export function ModelsPage({
               {t.deleteFromCard}
             </Button>
             <Button isDisabled={!canCopy || !!state.busy} onPress={copy}>
-              {t.copyTo(radio?.label ?? '')}
+              {radio ? t.copyTo(radio.label) : t.copyToRadio}
             </Button>
           </div>
         </div>
