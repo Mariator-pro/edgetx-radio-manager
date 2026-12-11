@@ -163,7 +163,7 @@ function Step(props: { state: StepState; primary?: boolean; title: string; tag?:
   const { state, primary, title, tag, children, action } = props;
   const { circle, icon } = MARKS[state];
   return (
-    <Card className={primary ? 'border-2 border-accent' : undefined}>
+    <Card className={primary ? 'border-2 border-accent shadow-none' : undefined}>
       <Card.Content className="flex h-full flex-col gap-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2 font-semibold">
