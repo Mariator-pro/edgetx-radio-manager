@@ -28,7 +28,7 @@ import {
   type ModelFile,
   type ModelOrigin,
 } from '../core/models.ts';
-import { downloadAll, downloadMain, downloadSource, downloadTag, type DownloadEvent } from '../core/download.ts';
+import { downloadAll, downloadMain, downloadSource, downloadTag, releaseChoices, type DownloadEvent } from '../core/download.ts';
 import { AppError, errorInfo, type ErrorArgs, type ErrorCode } from '../core/errors.ts';
 import {
   checkFirmwareFile,
@@ -74,6 +74,7 @@ import {
   withPageData,
   type AppUpdateView,
   type FirmwareCatalogView,
+  type ReleaseChoicesView,
   type FirmwareFileView,
   type FirmwareView,
   type FlashResultView,
@@ -188,6 +189,7 @@ async function body<T>(req: IncomingMessage): Promise<T> {
 }
 
 const CATALOG_MS = 10 * 60_000;
+const SHORT_VERSIONS = 5; // releases of a project in the version menu before "Show all versions"
 
 // A firmware file at most; firmware is a few MB.
 const MAX_UPLOAD = 32 * 1024 * 1024;
@@ -558,18 +560,41 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       await pushState();
     },
     'POST /api/radio/selection': async (req) => {
-      const { volume, source, on, origin } = await body<{ volume: string; source: string; on?: boolean; origin?: 'release' | 'main' | 'local' }>(req);
+      const { volume, source, on, origin, version } = await body<{
+        volume: string;
+        source: string;
+        on?: boolean;
+        origin?: 'release' | 'main' | 'local';
+        version?: string | null; // a release to keep on the radio; null: the newest one again
+      }>(req);
       const r = radioAt(volume);
       const choice = r?.sources?.[source];
       const src = s.sources.find((x) => x.name === source);
       if (!r || !choice || !src) throw new HttpError(404, 'unknownRadioOrSource');
       const noMain = origin === 'main' && src.file && !src.file.repoPath;
       if (src.file && (origin === 'local' || noMain)) throw new HttpError(400, 'invalidRequest', { what: 'origin' });
+      if (version !== undefined && (src.kind !== 'project' || (origin ?? choice.origin) !== 'release' || (version !== null && !isSafeName(version)))) {
+        throw new HttpError(400, 'invalidRequest', { what: 'version' });
+      }
       const save = async () => {
         if (on !== undefined && src.kind !== 'sdcard') choice.on = on;
-        if (origin) choice.origin = origin;
+        if (origin && origin !== choice.origin) {
+          choice.origin = origin;
+          delete choice.version; // a kept release belongs to the origin release
+        }
+        if (version) choice.version = version;
+        else if (version === null) delete choice.version;
         await saveSettings(p, s);
       };
+      // A kept release that isn't downloaded yet is loaded first.
+      if (version && !(await localVersions(p, source)).some((v) => v.tag === version)) {
+        return op('download', async () => {
+          const result = await downloadTag(p, s, src, version);
+          if (result.status === 'no-release') throw new AppError('versionNotFound', { repo: src.repo, tag: version });
+          if (result.status === 'skipped') throw new AppError('noSdFolder', { repo: src.repo, tag: version });
+          await save();
+        });
+      }
       // Switching to main fetches the newest commit first when it isn't downloaded yet.
       if (origin === 'main' && src.kind === 'project' && !(await mainInfo(p, source))) {
         return op('download', async () => {
@@ -580,6 +605,21 @@ export async function startServer(o: ServerOptions): Promise<RunningServer> {
       }
       await save();
       await pushState();
+    },
+    // Releases of a project to choose for a radio: the newest 5 the app knows, and the ones installed or kept;
+    // with all, every one the app knows and the newest 30 on GitHub.
+    'GET /api/radio/versions': async (_req, q) => {
+      const r = radioAt(q.get('volume'));
+      const src = s.sources.find((x) => x.name === q.get('source') && x.kind === 'project');
+      if (!r || !src) throw new HttpError(404, 'unknownRadioOrSource');
+      const all = q.get('all') === '1';
+      const list = await releaseChoices(p, src, all, fetch);
+      const keep = [r.installed?.[src.name], r.sources?.[src.name]?.version];
+      const view: ReleaseChoicesView = {
+        versions: all ? list : list.filter((v, i) => i < SHORT_VERSIONS || keep.includes(v.tag)),
+        more: !all,
+      };
+      return view;
     },
     'POST /api/radio/name': async (req) => {
       const { volume, name, pilot } = await body<{ volume: string; name: string; pilot?: string }>(req);

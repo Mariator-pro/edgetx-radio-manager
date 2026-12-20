@@ -33,11 +33,19 @@ export interface RadioSourceView {
   missing?: string[]; // files of the installed version not on the card
   changed?: string[]; // files of the installed version changed on the card
   available?: string;
+  kept?: string; // a release chosen to stay on this radio instead of the newest one
+  newest?: string; // with kept: the newest downloaded release
   voicesChanged?: boolean; // sound packs: other languages or voices chosen than are on the card
   hasRelease: boolean;
   hasMain: boolean;
   releaseOnly: boolean; // one file without a path in the repo: no main commit, no local checkout
   hasLocal: boolean;
+}
+
+// Releases of a project to choose for a radio, newest first.
+export interface ReleaseChoicesView {
+  versions: { tag: string; published: string }[];
+  more: boolean; // a short list: GitHub may have more
 }
 
 export interface RadioView {

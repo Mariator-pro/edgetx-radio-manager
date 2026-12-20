@@ -104,7 +104,7 @@ async function listAfter(root: string, plan: PlanItem[], contents: PackageConten
     updated: new Date().toISOString(),
     packages: {
       ...held?.packages,
-      ...Object.fromEntries(contents.map((c) => [c.name, { version: c.version, origin: c.origin, ...(c.voices ? { voices: c.voices } : {}) }])),
+      ...Object.fromEntries(contents.map((c) => [c.name, { version: c.version, origin: c.origin, ...(c.voices ? { voices: c.voices } : {}), ...(c.kept ? { kept: true } : {}) }])),
     },
     files,
   };

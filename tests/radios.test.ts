@@ -134,8 +134,10 @@ describe('radios in package versions and the terminal', () => {
     s.radios['tx15/aaaaaaaa'] = { name: 'TX15 Wing', installed: { 'lipo-nanny': 'v2.3.0' } };
     s.radios['tx15/bbbbbbbb'] = { installed: { 'lipo-nanny': 'v2.3.0' } };
     expect(labelOfKey(s, [], 'tx15/bbbbbbbb')).toBe('tx15 (bbbbbbbb)');
+    expect(labelOfKey(s, [], 'tx15/aaaaaaaa', true)).toBe('TX15 Wing (aaaaaaaa)');
+    expect(labelOfKey(s, [], 'tx15/bbbbbbbb', true)).toBe('tx15 (bbbbbbbb)');
     await expect(deleteVersion(p, s, 'lipo-nanny', 'v2.3.0', (k) => labelOfKey(s, [], k))).rejects.toThrow(
-      'lipo-nanny v2.3.0 is installed on TX15 Wing, tx15 (bbbbbbbb), so you can’t delete it.',
+      'lipo-nanny v2.3.0 is in use on TX15 Wing, tx15 (bbbbbbbb), so you can’t delete it.',
     );
   });
 

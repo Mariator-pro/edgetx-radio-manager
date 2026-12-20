@@ -74,7 +74,7 @@ Switch the radio on, plug in the USB cable and choose "USB Storage" on the radio
 
 The first time, the app reads the SD card: for every package it finds the version on the card, also when another tool put it there, and marks it "+ custom" when files of that version are missing or changed. Click "+ custom" to see which. "Edit" next to the radio's name gives it a name and a pilot, which helps with two radios of the same type; the app stores both on the SD card. Until reading is done (about a minute per sound language over USB), the SD update and restoring a backup wait; backups and flashing work meanwhile.
 
-Below them are the sources on this radio. Each time you connect it, they show what its SD card holds: the packages on it are switched on, with the sound languages and voices on the card. An empty SD card starts with the sounds of the radio's voice language. Switch on more sources, add languages or pick another voice, and the next SD update puts them on the card; switching a source off removes it. Choices not yet written to the card are gone when you connect the radio again. For your own projects you also pick where they come from (see [Where packages come from](#-where-packages-come-from)).
+Below them are the sources on this radio. Each time you connect it, they show what its SD card holds: the packages on it are switched on, with the sound languages and voices on the card. An empty SD card starts with the sounds of the radio's voice language. Switch on more sources, add languages or pick another voice, and the next SD update puts them on the card; switching a source off removes it. Choices not yet written to the card are gone when you connect the radio again. For your own projects you also pick where they come from, and you can keep an older version (see [Where packages come from](#-where-packages-come-from)).
 
 ### 2. Check for updates
 
@@ -154,6 +154,8 @@ For every radio the app stores which sources go on the SD card and where they co
 - **Release**: the newest downloaded GitHub release
 - **Main**: the newest commit of the main branch (own projects only), downloaded when needed
 - **Local**: a local git checkout of your own project, found in the folder you choose under **Local checkouts** on the sources page (each project in a folder named like its repo)
+
+For a project with the origin Release, the arrow next to its version on the radio page opens a menu of its versions. Choose an older one to keep it on this radio: the next SD update installs it (downloading it first if needed), and newer versions no longer count as an update there until you choose "Newest version" again. The menu lists the versions the app knows; "Show all versions" adds the newest 30 from GitHub.
 
 What is installed is recorded in `.radio-manager/installed.json` on the SD card, written when the app first reads the card and after every update. With it the app tells which files came from a package and which were changed since; it checks them by size and file time each time the radio is connected and only reads files that changed. `.radio-manager/radio.json` holds an id for the SD card.
 

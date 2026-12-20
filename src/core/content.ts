@@ -27,6 +27,7 @@ export interface PackageContent {
   version: string;
   files: Map<string, PkgFile>;
   voices?: string[]; // sound packs: the voices whose zips are in it
+  kept?: boolean; // a release chosen to stay on the radio, not the newest one
 }
 
 // Radio-specific choice of zips: SD content by the release's sdcard.json, sound packs by language and voice.
@@ -186,9 +187,12 @@ export async function localContent(source: Source): Promise<PackageContent | und
   return { name: source.name, origin: 'local', version: version ?? 'local', files };
 }
 
-export function loadContent(p: Paths, source: Source, origin: Origin, ctx: RadioContext): Promise<PackageContent | undefined> {
+// tag: a release kept on the radio instead of the newest one.
+export async function loadContent(p: Paths, source: Source, origin: Origin, ctx: RadioContext, tag?: string): Promise<PackageContent | undefined> {
   if (origin === 'local') return localContent(source);
-  return origin === 'main' ? mainContent(p, source) : releaseContent(p, source, ctx);
+  if (origin === 'main') return mainContent(p, source);
+  const content = await releaseContent(p, source, ctx, tag);
+  return content && tag ? { ...content, kept: true } : content;
 }
 
 // Card paths and checksums of downloaded versions, and checksums of card files by size and change time,
@@ -247,8 +251,8 @@ async function onCardCount(volume: string, shas: Map<string, string>): Promise<{
 
 // True when the card already holds exactly the chosen version of a project: all its files unchanged, and no
 // file the tool wrote for it earlier that an update would delete (e.g. "local abc1234" against "main abc1234").
-export async function sameOnCard(p: Paths, source: Source, card: RadioCard, origin: Origin): Promise<boolean> {
-  const c = (await candidates(p, source)).find((x) => x.origin === origin);
+export async function sameOnCard(p: Paths, source: Source, card: RadioCard, origin: Origin, tag?: string): Promise<boolean> {
+  const c = (await candidates(p, source)).find((x) => x.origin === origin && (!tag || x.key === tag));
   const v = c && (await shasOf(p, source, c));
   if (!v || v.shas.size === 0) return false;
   const listed = Object.entries(card.installed?.files ?? {}).filter(([, f]) => f.written === source.name);

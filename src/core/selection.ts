@@ -23,7 +23,7 @@ export async function defaultOrigin(p: Paths, source: Source): Promise<Origin> {
 }
 
 // What goes on a radio is what its SD card holds when it is connected: every package in the card's list, with its
-// origin, and the sounds with their voices. More is chosen in the app and holds until the radio is connected again.
+// origin (and a release kept on it), and the sounds with their voices. More is chosen in the app and holds until the radio is connected again.
 // An empty card gets the sounds of the radio's voice language; SD content is always on. True when the choice changed.
 // only: just these packages, the others were taken over earlier and may have been changed in the app since.
 export async function selectionFromCard(p: Paths, s: Settings, board: string, card: RadioCard, list: InstalledList, only?: string[]): Promise<boolean> {
@@ -35,7 +35,7 @@ export async function selectionFromCard(p: Paths, s: Settings, board: string, ca
     if (only && !only.includes(src.name)) continue;
     const listed = list.packages[src.name];
     const on = src.kind === 'sdcard' || !!listed || (empty && src.kind === 'sounds' && !!card.language);
-    sources[src.name] = { on, origin: listed?.origin ?? (await defaultOrigin(p, src)) };
+    sources[src.name] = { on, origin: listed?.origin ?? (await defaultOrigin(p, src)), ...(listed?.kept && listed.origin === 'release' ? { version: listed.version } : {}) };
   }
   r.sources = sources;
   if (only) return JSON.stringify([r.sources, r.sounds]) !== before;

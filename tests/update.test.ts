@@ -6,7 +6,7 @@ import { applyPlan } from '../src/core/apply.ts';
 import { readCard, type InstalledList, type RadioCard } from '../src/core/card.ts';
 import { isExcluded, localContent, localVersion, releaseContent, sameOnCard, sdPrefix, sha256, voicesChanged, type PackageContent } from '../src/core/content.ts';
 import { downloadAll } from '../src/core/download.ts';
-import { deleteDownloads, versionDir } from '../src/core/packages.ts';
+import { deleteDownloads, deleteVersion, versionDir } from '../src/core/packages.ts';
 import { paths, type Paths } from '../src/core/paths.ts';
 import { countActions, makePlan, mergePackages } from '../src/core/plan.ts';
 import { ensureSelection, selectionFromCard } from '../src/core/selection.ts';
@@ -423,6 +423,54 @@ describe('prepareUpdate', () => {
   });
 });
 
+
+describe('kept versions', () => {
+  it('installs a kept release instead of the newest, notes it on the card and takes it back from there', async () => {
+    const p = paths(await tempDir());
+    await writeRelease(p, 'edgetx-sdcard', 'v2.12.3', '2026-09-01T00:00:00Z', { 'c800x480.zip': { 'WIDGETS/BattAnalog/main.lua': 'b' } });
+    await writeRelease(p, 'gps-homer', 'v1.0.0', '2027-01-01T00:00:00Z', { 'gps-homer-v1.0.0.zip': { 'src/SCRIPTS/TOOLS/homer.lua': 'old' } });
+    await writeRelease(p, 'gps-homer', 'v1.1.0', '2027-02-01T00:00:00Z', { 'gps-homer-v1.1.0.zip': { 'src/SCRIPTS/TOOLS/homer.lua': 'new' } });
+    const s = defaultSettings();
+    s.radios.tx16smk3 = { language: 'en' };
+    const root = await newCard();
+    const { card } = await checked(p, s, root);
+    await selectionFromCard(p, s, 'tx16smk3', card, card.installed!);
+    const r = radioOf(s, 'tx16smk3', card.cardId);
+    r.sources!['gps-homer'] = { on: true, origin: 'release', version: 'v1.0.0' };
+
+    const setup = await prepareUpdate(p, s, card, 'tx16smk3');
+    expect(setup.contents.find((c) => c.name === 'gps-homer')).toMatchObject({ version: 'v1.0.0', kept: true });
+    await applyPlan(root, setup);
+    expect(await readFile(join(root, 'SCRIPTS/TOOLS/homer.lua'), 'utf8')).toBe('old');
+    const after = (await readCard(root))!;
+    expect(after.installed!.packages['gps-homer']).toEqual({ version: 'v1.0.0', origin: 'release', kept: true });
+
+    // connected again: the kept release comes back from the card, and the newer one is no update
+    r.sources = {};
+    const again = await checked(p, s, root);
+    expect(again.card.installed!.packages['gps-homer']!.kept).toBe(true);
+    await selectionFromCard(p, s, 'tx16smk3', again.card, again.card.installed!);
+    expect(r.sources['gps-homer']).toEqual({ on: true, origin: 'release', version: 'v1.0.0' });
+    const view = await radioView(p, s, again.card, 'tx16smk3', [{ name: 'gps-homer', repo: '', kind: 'project', newest: { tag: 'v1.1.0', published: '' } }], []);
+    expect(view.sources.find((x) => x.name === 'gps-homer')).toMatchObject({ installed: 'v1.0.0', available: 'v1.0.0', kept: 'v1.0.0', newest: 'v1.1.0' });
+    expect(view.updates).not.toContain('gps-homer');
+
+    // the newest version again: an update, and the card's list no longer keeps it
+    delete r.sources['gps-homer']!.version;
+    const newest = await prepareUpdate(p, s, again.card, 'tx16smk3');
+    expect(newest.changes).toContainEqual({ name: 'gps-homer', from: 'v1.0.0', to: 'v1.1.0' });
+    await applyPlan(root, newest);
+    expect((await readCard(root))!.installed!.packages['gps-homer']).toEqual({ version: 'v1.1.0', origin: 'release' });
+  });
+
+  it('lets no one delete a version a radio keeps for its next update', async () => {
+    const p = paths(await tempDir());
+    await writeRelease(p, 'gps-homer', 'v1.0.0', '2027-01-01T00:00:00Z', { 'gps-homer-v1.0.0.zip': { 'src/SCRIPTS/TOOLS/homer.lua': 'old' } });
+    const s = defaultSettings();
+    s.radios['tx16smk3/card-1'] = { sources: { 'gps-homer': { on: true, origin: 'release', version: 'v1.0.0' } } };
+    await expect(deleteVersion(p, s, 'gps-homer', 'v1.0.0', (k) => k)).rejects.toThrow('is in use on tx16smk3/card-1');
+  });
+});
 
 describe('projects copied by hand', () => {
   it('removes an exact copy when switched off and asks about a changed one', async () => {

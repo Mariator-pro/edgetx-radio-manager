@@ -1,16 +1,91 @@
-import { Alert, Button, Card, Chip, CloseButton, Label, ListBox, Select, Spinner, Switch, ToggleButton, ToggleButtonGroup, Tooltip } from '@heroui/react';
+import { Alert, Button, Card, Chip, CloseButton, Description, Dropdown, Header, Label, ListBox, Select, Spinner, Switch, ToggleButton, ToggleButtonGroup, Tooltip } from '@heroui/react';
 import { EditRadio } from '../components/EditRadio.tsx';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
-import type { ProgressEvent, RadioSourceView, RadioView, VoiceView } from '../../server/api.ts';
-import { get, post } from '../api.ts';
-import { ArrowIcon, CheckIcon, WarningIcon } from '../components/icons.tsx';
+import type { ProgressEvent, RadioSourceView, RadioView, ReleaseChoicesView, VoiceView } from '../../server/api.ts';
+import { errorText, get, post } from '../api.ts';
+import { date } from '../dates.ts';
+import { ArrowIcon, CheckIcon, ChevronIcon, WarningIcon } from '../components/icons.tsx';
 import { backupLabel, isNewer, languageName } from '../format.ts';
 import type { Texts } from '../texts.ts';
 import { usePrefs } from '../usePrefs.ts';
 
 type Run = (fn: () => Promise<unknown>) => void;
 
-function Versions({ s }: { s: RadioSourceView }) {
+// The release a project gets on this radio: the newest one, or one kept until chosen otherwise. Opening the menu loads
+// the releases the app knows; "Show all versions" adds the ones on GitHub. One not downloaded is loaded when chosen.
+function VersionMenu({ radio, s, run }: { radio: RadioView; s: RadioSourceView; run: Run }) {
+  const { t } = usePrefs();
+  const [list, setList] = useState<ReleaseChoicesView>();
+  const [failed, setFailed] = useState<string>();
+  const load = (all: boolean) => {
+    setFailed(undefined);
+    const q = new URLSearchParams({ volume: radio.volume, source: s.name, ...(all ? { all: '1' } : {}) });
+    get<ReleaseChoicesView>(`/api/radio/versions?${q}`).then(setList, (e) => setFailed(errorText(t, e)));
+  };
+  const choose = (key: string) => {
+    if (key === 'more') return load(true);
+    const version = key === 'newest' ? null : key.slice(2);
+    if (version === (s.kept ?? null)) return;
+    run(() => post('/api/radio/selection', { volume: radio.volume, source: s.name, version }));
+  };
+  const newest = s.kept ? s.newest : s.available;
+  const installed = s.installed;
+  return (
+    <Dropdown onOpenChange={(open) => open && load(false)}>
+      <Button size="sm" variant="ghost" isIconOnly aria-label={t.chooseVersion(s.name)} isDisabled={!s.on || s.reading}>
+        <ChevronIcon size={14} />
+      </Button>
+      <Dropdown.Popover placement="bottom start" className="min-w-72">
+        {/* one scroll area of about the short list's height, so the menu keeps its size and place when all versions
+            come in; the scrollbar gets its own room instead of covering the text */}
+        <Dropdown.Menu
+          className="max-h-80 [scrollbar-gutter:stable]"
+          aria-label={t.chooseVersion(s.name)}
+          selectionMode="single"
+          selectedKeys={new Set([s.kept ? `v:${s.kept}` : 'newest'])}
+          onAction={(k) => choose(String(k))}
+        >
+          <Dropdown.Item id="newest" textValue={t.newestVersion}>
+            <Dropdown.ItemIndicator />
+            <div className="flex flex-col">
+              <Label>{t.newestVersion}</Label>
+              {newest && <Description>{t.newestVersionHint(newest)}</Description>}
+            </div>
+          </Dropdown.Item>
+          <Dropdown.Section>
+            <Header>{t.keepVersion}</Header>
+            {(list?.versions ?? []).map((v) => (
+              <Dropdown.Item key={v.tag} id={`v:${v.tag}`} textValue={v.tag}>
+                <Dropdown.ItemIndicator />
+                <span className="w-20 font-mono text-xs">{v.tag}</span>
+                <span className="flex-1 text-xs text-muted">{date(v.published, t.locale)}</span>
+                <span className="text-xs text-muted">{v.tag === installed ? t.versionOnCard : ''}</span>
+              </Dropdown.Item>
+            ))}
+            {!list && !failed && (
+              <Dropdown.Item id="loading" textValue={t.loadingVersions} isDisabled>
+                <Spinner size="sm" />
+                <span className="text-xs text-muted">{t.loadingVersions}</span>
+              </Dropdown.Item>
+            )}
+            {failed ? (
+              <Dropdown.Item id="failed" textValue={failed} isDisabled>
+                <span className="text-xs text-danger">{failed}</span>
+              </Dropdown.Item>
+            ) : null}
+          </Dropdown.Section>
+          {list?.more ? (
+            <Dropdown.Item id="more" textValue={t.allVersions} shouldCloseOnSelect={false}>
+              <span className="text-sm text-accent">{t.allVersions}</span>
+            </Dropdown.Item>
+          ) : null}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+function Versions({ radio, s, run }: { radio: RadioView; s: RadioSourceView; run: Run }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   if (s.checking) {
@@ -53,6 +128,16 @@ function Versions({ s }: { s: RadioSourceView }) {
           <span className="rounded-md bg-warning-soft px-2 py-0.5 text-warning-soft-foreground">{s.available}</span>
         </>
       )}
+      {s.kept && (
+        <Tooltip delay={200}>
+          <Tooltip.Trigger className="inline-flex font-sans text-muted">{t.kept}</Tooltip.Trigger>
+          <Tooltip.Content showArrow>
+            <Tooltip.Arrow />
+            <span className="text-sm">{t.keptTip(s.kept, s.newest)}</span>
+          </Tooltip.Content>
+        </Tooltip>
+      )}
+      {s.kind === 'project' && s.origin === 'release' && s.hasRelease && !s.removed && <VersionMenu radio={radio} s={s} run={run} />}
       {!changes && s.voicesChanged && (
         <span className="rounded-md bg-warning-soft px-2 py-0.5 text-warning-soft-foreground">{t.voicesChanged}</span>
       )}
@@ -131,7 +216,7 @@ function SourceRow({ radio, s, run, pending }: { radio: RadioView; s: RadioSourc
         )}
       </td>
       <td className="px-3 py-2.5">
-        <Versions s={s} />
+        <Versions radio={radio} s={s} run={run} />
       </td>
       <td className="px-5 py-2.5">
         <div className="flex justify-end">

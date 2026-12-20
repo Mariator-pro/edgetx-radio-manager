@@ -11,7 +11,7 @@ import { cardStatus, modelEntries, readModels, type CopyItem, type DeleteItem, t
 import { countActions, type PlanItem } from '../core/plan.ts';
 import { isBelowMin, radioName, radioTypes, type RadioType } from '../core/radios.ts';
 import { updateSources, withoutSource } from '../core/selection.ts';
-import { radioKey, soundsOf, voiceLanguage, type Settings } from '../core/settings.ts';
+import { radioKey, soundsOf, voiceLanguage, type Choice, type Settings } from '../core/settings.ts';
 import type { RestorePlan } from '../core/restore.ts';
 import type { UpdateSetup } from '../core/update.ts';
 import type {
@@ -81,16 +81,18 @@ export async function radioView(
     // while the card is read, what is on it so far: the selection follows the card once reading is done
     const readingIt = readingSource(src.name);
     const onCard = readingIt ? read.installed?.packages[src.name] : undefined;
-    const choice = readingIt
-      ? { on: src.kind === 'sdcard' || !!onCard, origin: onCard?.origin ?? sel[src.name]?.origin ?? ('release' as const) }
-      : (sel[src.name] ?? { on: false, origin: 'release' as const });
+    const choice: Choice = readingIt
+      ? { on: src.kind === 'sdcard' || !!onCard, origin: onCard?.origin ?? sel[src.name]?.origin ?? 'release', ...(onCard?.kept ? { version: onCard.version } : {}) }
+      : (sel[src.name] ?? { on: false, origin: 'release' });
     const checking = !!check?.running && check.pending.has(src.name);
     const listed = checking ? undefined : read.installed?.packages[src.name]?.version;
     const state = listed ? check?.states?.find((x) => x.name === src.name) : undefined;
-    const available = { release: view?.newest?.tag, main: view?.main, local: view?.local }[choice.origin];
+    // a release kept on the radio instead of the newest one
+    const kept = choice.origin === 'release' && src.kind === 'project' ? choice.version : undefined;
+    const available = { release: kept ?? view?.newest?.tag, main: view?.main, local: view?.local }[choice.origin];
     // another label for the same files (e.g. "local abc1234" and "main abc1234") is no update
     const same =
-      choice.on && !!listed && !!available && listed !== available && src.kind === 'project' && (await sameOnCard(p, src, read, choice.origin));
+      choice.on && !!listed && !!available && listed !== available && src.kind === 'project' && (await sameOnCard(p, src, read, choice.origin, kept));
     const voices = choice.on && !checking && src.kind === 'sounds' && (!!listed || !!read.soundLanguages) && voicesChanged(read, src.name, soundsOf(r));
     return {
       name: src.name,
@@ -105,6 +107,7 @@ export async function radioView(
       ...(state?.missing.length ? { missing: state.missing } : {}),
       ...(state?.changed.length ? { changed: state.changed } : {}),
       available,
+      ...(kept ? { kept, newest: view?.newest?.tag } : {}),
       ...(voices ? { voicesChanged: true } : {}),
       hasRelease: !!view?.newest,
       hasMain: !!view?.main,
@@ -227,7 +230,7 @@ export async function packageViews(p: Paths, s: Settings): Promise<PackageView[]
           tag: v.tag,
           published: v.published,
           bytes: await folderSize(versionDir(p, src.name, v.tag)),
-          installedOn: installedOn(s, src.name, v.tag).map((key) => labelOfKey(s, types, key)),
+          installedOn: installedOn(s, src.name, v.tag).map((key) => labelOfKey(s, types, key, true)),
         })),
       ),
     })),

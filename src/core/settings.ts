@@ -19,6 +19,7 @@ export interface Source {
 export interface Choice {
   on: boolean;
   origin: 'release' | 'main' | 'local';
+  version?: string; // origin release: this release stays on the radio; without, the newest one
 }
 
 interface RadioSettings {

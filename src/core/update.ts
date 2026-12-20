@@ -50,7 +50,7 @@ export async function prepareUpdate(p: Paths, s: Settings, card: RadioCard, boar
   for (const src of updateSources(s)) {
     const choice = choices[src.name];
     if (!choice?.on) continue;
-    const content = await loadContent(p, src, choice.origin, ctx);
+    const content = await loadContent(p, src, choice.origin, ctx, choice.origin === 'release' ? choice.version : undefined);
     if (content && content.files.size > 0) contents.push(content);
     else {
       missing.push(`${src.name} (${choice.origin})`);

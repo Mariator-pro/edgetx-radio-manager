@@ -291,7 +291,7 @@ async function update(p: Paths, s: Settings, volume?: string, boardOpt?: string)
   for (const src of updateSources(s)) {
     const c = choices[src.name]!;
     const content = setup.contents.find((x) => x.name === src.name);
-    console.log(`  ${c.on ? '[x]' : '[ ]'} ${src.name.padEnd(16)} ${c.origin.padEnd(8)} ${content?.version ?? ''}`);
+    console.log(`  ${c.on ? '[x]' : '[ ]'} ${src.name.padEnd(16)} ${c.origin.padEnd(8)} ${content?.version ?? ''}${content?.kept ? ' (kept)' : ''}`);
   }
   if (setup.missing.length > 0) {
     console.log(`\nNot available (not downloaded yet, or no local checkout): ${setup.missing.join(', ')}`);

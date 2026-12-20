@@ -73,6 +73,12 @@ export const ArrowIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const ChevronIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </Svg>
+);
+
 export const WarningIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 3l9.5 17h-19L12 3z" />

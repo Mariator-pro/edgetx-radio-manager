@@ -281,3 +281,19 @@ export async function learnUntil(p: Paths, s: Settings, source: Source, found: (
   await mkdir(join(p.known, source.name), { recursive: true });
   await writeFile(searchedFile(p, source), '');
 }
+
+// A release to choose for a radio; one not downloaded is loaded when chosen.
+export interface ReleaseChoice {
+  tag: string;
+  published: string;
+}
+
+// The releases of a project to choose from, newest first: without all the ones the app already knows (downloaded,
+// or their checksums), with all also the newest 30 on GitHub.
+export async function releaseChoices(p: Paths, source: Source, all: boolean, fetchFn: FetchFn = fetch): Promise<ReleaseChoice[]> {
+  const out = new Map<string, ReleaseChoice>();
+  for (const v of await knownVersions(p, source)) out.set(v.tag, { tag: v.tag, published: v.published });
+  if (all) for (const r of await releaseList(p, source.repo, fetchFn)) if (isSafeName(r.tag)) out.set(r.tag, { tag: r.tag, published: r.published });
+  for (const v of await localVersions(p, source.name)) out.set(v.tag, { tag: v.tag, published: v.published });
+  return [...out.values()].sort((a, b) => b.published.localeCompare(a.published));
+}

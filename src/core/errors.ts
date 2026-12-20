@@ -44,10 +44,11 @@ export const ERRORS = {
   noRelease: (p: { repo: string }) => `${p.repo} has no release yet.`,
   repoNotFound: (p: { repo: string }) => `Can’t find ${p.repo} on GitHub. Check the name. You can’t add private repos.`,
   noCommit: (p: { repo: string }) => `${p.repo} has no commit yet.`,
+  versionNotFound: (p: { repo: string; tag: string }) => `Can’t find version ${p.tag} of ${p.repo} on GitHub.`,
   noSdFolder: (p: { repo: string; tag: string }) => `Version ${p.tag} of ${p.repo} has no files for the SD card.`,
   folderNotFound: (p: { dir: string }) => `Can’t find the folder ${p.dir}. Enter its full path.`,
   onlyProjectsRemovable: () => 'You can only remove project sources.',
-  installedOn: (p: { name: string; tag: string; radios: string }) => `${p.name} ${p.tag} is installed on ${p.radios}, so you can’t delete it.`,
+  installedOn: (p: { name: string; tag: string; radios: string }) => `${p.name} ${p.tag} is in use on ${p.radios}, so you can’t delete it.`,
 
   firmwareNotDownloaded: (p: { tag: string }) => `Firmware ${p.tag} isn’t downloaded yet.`,
   noFirmwareFor: (p: { board: string; tag: string }) => `EdgeTX ${p.tag} has no firmware for ${p.board}.`,

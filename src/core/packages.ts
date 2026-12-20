@@ -63,10 +63,11 @@ export async function folderSize(dir: string): Promise<number> {
   return total;
 }
 
-// Radios (their settings keys) that had this package version installed when last seen; such versions can't be deleted.
+// Radios (their settings keys) that had this package version installed when last seen, or keep it for the next
+// update; such versions can't be deleted.
 export function installedOn(s: Settings, name: string, tag: string): string[] {
   return Object.entries(s.radios)
-    .filter(([, r]) => r.installed?.[name] === tag || (name === 'edgetx-firmware' && r.firmware && `v${r.firmware}` === tag))
+    .filter(([, r]) => r.installed?.[name] === tag || r.sources?.[name]?.version === tag || (name === 'edgetx-firmware' && r.firmware && `v${r.firmware}` === tag))
     .map(([key]) => key);
 }
 

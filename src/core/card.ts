@@ -35,7 +35,8 @@ export interface ListedFile {
 export interface InstalledList {
   tool: number;
   updated: string;
-  packages: Record<string, { version: string; origin: 'release' | 'main' | 'local'; voices?: string[] }>; // voices: sound packs only
+  // voices: sound packs only; kept: this release stays on the card, newer ones are no update
+  packages: Record<string, { version: string; origin: 'release' | 'main' | 'local'; voices?: string[]; kept?: boolean }>;
   files: Record<string, ListedFile>;
 }
 

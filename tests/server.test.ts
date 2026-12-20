@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { versionDir } from '../src/core/packages.ts';
 import { paths } from '../src/core/paths.ts';
-import { PREFS_META, TOKEN_HEADER, TOKEN_META, type AppUpdateView, type BackupView, type ConflictFileView, type KnownRadioView, type LicensesView, type PlanView, type RestorePlanView, type RestoreResultView, type StateView, type UpdateResultView } from '../src/server/api.ts';
+import { PREFS_META, TOKEN_HEADER, TOKEN_META, type AppUpdateView, type BackupView, type ConflictFileView, type KnownRadioView, type LicensesView, type PlanView, type ReleaseChoicesView, type RestorePlanView, type RestoreResultView, type StateView, type UpdateResultView } from '../src/server/api.ts';
 import { noteServer, runningServer } from '../src/server/running.ts';
 import { oneAtATime, startServer } from '../src/server/server.ts';
 import { ApiError, errorText } from '../src/ui/errors.ts';
@@ -64,6 +64,40 @@ describe('server', () => {
     expect(r.sources.find((x) => x.name === 'edgetx-sdcard')).toMatchObject({ on: true, fixed: true, available: 'v2.12.3' });
     expect(state.appUpdate).toBeUndefined();
     expect(state.bootloader).toBeUndefined();
+  });
+
+  it('lists the versions of a project and keeps the one chosen until the newest is chosen again', async () => {
+    for (const [tag, published] of [['v9.0.0', '2030-01-01T00:00:00Z'], ['v9.1.0', '2030-02-01T00:00:00Z']]) {
+      const dir = versionDir(p, 'gps-homer', tag);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'release.json'), JSON.stringify({ tag, published, url: '' }));
+      await writeFile(join(dir, `gps-homer-${tag}.zip`), makeZip({ 'src/SCRIPTS/TOOLS/homer.lua': tag }));
+    }
+    try {
+      await ready();
+      const q = `volume=${encodeURIComponent(card)}&source=gps-homer`;
+      const list = await get<ReleaseChoicesView>(`/api/radio/versions?${q}`);
+      expect(list.more).toBe(true);
+      expect(list.versions.length).toBeLessThanOrEqual(5);
+      expect(list.versions.slice(0, 2)).toEqual([
+        { tag: 'v9.1.0', published: '2030-02-01T00:00:00Z' },
+        { tag: 'v9.0.0', published: '2030-01-01T00:00:00Z' },
+      ]);
+      const homer = async () => (await get<StateView>('/api/state')).radios[0]!.sources.find((x) => x.name === 'gps-homer')!;
+      expect((await call('/api/radio/selection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ volume: card, source: 'gps-homer', on: true, origin: 'release', version: 'v9.0.0' }) })).status).toBe(200);
+      expect(await homer()).toMatchObject({ on: true, kept: 'v9.0.0', available: 'v9.0.0', newest: 'v9.1.0' });
+      // only projects keep a version, and only from the origin release
+      expect((await post<{ code: string }>('/api/radio/selection', { volume: card, source: 'edgetx-sounds', version: 'v2.12.3' })).code).toBe('invalidRequest');
+      expect((await post<{ code: string }>('/api/radio/selection', { volume: card, source: 'gps-homer', origin: 'main', version: 'v9.0.0' })).code).toBe('invalidRequest');
+      expect((await post<{ code: string }>('/api/radio/selection', { volume: card, source: 'gps-homer', version: '../x' })).code).toBe('invalidRequest');
+      await post('/api/radio/selection', { volume: card, source: 'gps-homer', version: null });
+      const back = await homer();
+      expect(back.kept).toBeUndefined();
+      expect(back.available).toBe('v9.1.0');
+    } finally {
+      await post('/api/radio/selection', { volume: card, source: 'gps-homer', on: false });
+      await rm(join(p.packages, 'gps-homer'), { recursive: true, force: true });
+    }
   });
 
   it('says when the drive of a UF2 bootloader is connected', async () => {

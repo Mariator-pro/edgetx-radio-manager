@@ -266,9 +266,11 @@ const fitsBetter = (found: Match, listed: InstalledList['packages'][string]) =>
 function assign(list: InstalledList, name: string, found: Candidate, keep: boolean): void {
   const wrote = new Set(Object.entries(list.files).filter(([, f]) => f.written === name).map(([path]) => path));
   const left = keep ? Object.entries(list.files).filter(([path, f]) => wrote.has(path) && f.seen?.same && !found.files.has(path)) : [];
+  // a release kept on the card stays kept while the card still holds it
+  const kept = list.packages[name]?.kept && list.packages[name]!.version === found.version && found.origin === 'release';
   dropPackage(list, name);
   for (const [path, f] of left) list.files[path] ??= { ...f, from: [name], written: name };
-  list.packages[name] = { version: found.version, origin: found.origin, ...(found.voices ? { voices: found.voices } : {}) };
+  list.packages[name] = { version: found.version, origin: found.origin, ...(found.voices ? { voices: found.voices } : {}), ...(kept ? { kept: true } : {}) };
   for (const [path, f] of found.files) {
     const others = list.files[path]?.from ?? [];
     if (others.length > 0 && !wrote.has(path)) list.files[path]!.from = [...others, name];

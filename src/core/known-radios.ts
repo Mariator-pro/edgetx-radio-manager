@@ -57,10 +57,13 @@ export function radioLabel(r: Pick<KnownRadio, 'name' | 'type' | 'cardId'>): str
   return r.name ?? (r.cardId ? `${r.type} (${shortId(r.cardId)})` : r.type);
 }
 
-// The name of the radio behind a settings key, without reading its backups.
-export function labelOfKey(s: Settings, types: readonly RadioType[], key: string): string {
+// The name of the radio behind a settings key, without reading its backups. withId adds the start of the id to a
+// radio's own name too, where two radios could share one.
+export function labelOfKey(s: Settings, types: readonly RadioType[], key: string, withId = false): string {
   const [board, cardId] = key.split('/');
-  return radioLabel({ name: s.radios[key]?.name, type: radioName(types, board), cardId });
+  const name = s.radios[key]?.name;
+  const label = radioLabel({ name, type: radioName(types, board), cardId });
+  return withId && name && cardId ? `${label} (${shortId(cardId)})` : label;
 }
 
 const newest = (r: KnownRadio) => r.backups[0] ?? '';
