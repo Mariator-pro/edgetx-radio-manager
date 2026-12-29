@@ -81,6 +81,16 @@ export function App() {
 
   // flashed over UF2, the radio is still in its bootloader, which shows the old SD card: its page leads back to the flash page
   const unplugPending = phases.flash === 'done' && !!state?.bootloader;
+  const radio = state?.radios.find((r) => r.volume === volume);
+
+  const go = (next: Page) => {
+    if (next === page) return;
+    setBackupsOf(undefined);
+    if (isFlow(page) && (state?.busy === FLOWS[page].op || WAITING.has(phases[page] ?? '') || (page === 'flash' && unplugPending))) setKept(page);
+    else if (next === kept) setKept(undefined);
+    setPage(next);
+  };
+
   // once unplugged, the radio starts the new firmware: the flash page closes on its own
   const wasPending = useRef(false);
   useEffect(() => {
@@ -91,18 +101,12 @@ export function App() {
     if (!wasPending.current) return;
     wasPending.current = false;
     setKept((k) => (k === 'flash' ? undefined : k));
+    // the unplugging comes from outside, so the page change belongs in the effect
+    // oxlint-disable-next-line react/set-state-in-effect
     if (page === 'flash') go(radio ? 'radio' : 'sources');
     // only the end of the wait counts; go and radio are read as they are then
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unplugPending]);
-
-  const go = (next: Page) => {
-    if (next === page) return;
-    setBackupsOf(undefined);
-    if (isFlow(page) && (state?.busy === FLOWS[page].op || WAITING.has(phases[page] ?? '') || (page === 'flash' && unplugPending))) setKept(page);
-    else if (next === kept) setKept(undefined);
-    setPage(next);
-  };
 
   // "Settings…" in the menu bar of the desktop app (Cmd+,)
   useEffect(() => {
@@ -139,7 +143,6 @@ export function App() {
     fn().catch((e: unknown) => notify({ status: 'danger', title: t.failed, text: errorText(t, e) }));
   };
 
-  const radio = state?.radios.find((r) => r.volume === volume);
   const shownFlow = isFlow(page) ? page : kept;
 
   const flow = (f: Flow) => {
