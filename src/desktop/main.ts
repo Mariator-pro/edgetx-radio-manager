@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, screen, session, shell } from 'electron';
 import { paths } from '../core/paths.ts';
+import { INTRO_PARAM } from '../server/api.ts';
 import { AUTO_CHECK_MS, startServer } from '../server/server.ts';
 import { isOwnPage, isWebLink } from './links.ts';
 import { setAppMenu } from './menu.ts';
@@ -55,6 +56,7 @@ async function start(): Promise<void> {
     minWidth: 900,
     minHeight: 600,
     title: 'EdgeTX Radio Manager',
+    show: false,
   });
   // Electron's default menu has nothing the app needs on Windows, and Windows draws a stray white line under it in dark mode;
   // macOS gets its own menu bar with Settings
@@ -70,7 +72,14 @@ async function start(): Promise<void> {
     e.preventDefault();
     if (isWebLink(url)) void shell.openExternal(url);
   });
-  await win.loadURL(server.open);
+  const open = new URL(server.open);
+  open.searchParams.set(INTRO_PARAM, '1');
+  // shown once the page is there, else an empty light window flashes before the dark start animation
+  try {
+    await win.loadURL(open.href);
+  } finally {
+    if (!win.isDestroyed()) win.show();
+  }
   // without internet or GitHub the app runs on as it is
   updates?.check().catch((e: unknown) => console.error('Update check failed:', e));
 }

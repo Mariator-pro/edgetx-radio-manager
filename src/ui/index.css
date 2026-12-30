@@ -17,6 +17,15 @@ body {
   color: var(--color-foreground);
 }
 
+/* Start animation of the desktop app (introPlayer.ts), over everything else. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  width: 100%;
+  height: 100%;
+}
+
 /* Lists that open from a grey field (the language in the sidebar) in that field's colour; their rows get a
    lighter hover, which HeroUI's grey would hide. */
 .field-list {

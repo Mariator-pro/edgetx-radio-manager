@@ -400,6 +400,9 @@ export const TOKEN_HEADER = 'x-radio-manager-token';
 export const TOKEN_HASH = 'token';
 export const TOKEN_META = 'radio-manager-token';
 
+// In the address the desktop app opens its window at: the page plays the start animation.
+export const INTRO_PARAM = 'intro';
+
 // Language, theme and the collapsed sidebar, kept by the server: the port changes with every start, and the browser keeps
 // what a page stores per port, so it would forget them.
 export interface PrefsView {
